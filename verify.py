@@ -9,7 +9,9 @@ from zipfile import ZipFile
 exe, root = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 project = root / "multi.3mf"
 results = {}
-for mode in ("off", "on"):
+for mode in ("sanity", "off", "on"):
+    project = root / ("source.3mf" if mode=="sanity" else "multi.3mf")
+    plate = "1" if mode=="sanity" else "0"
     out = root / mode
     data = out / "data"
     data.mkdir(parents=True, exist_ok=True)
@@ -18,17 +20,25 @@ for mode in ("off", "on"):
     if "XAUTHORITY" in os.environ:
         env["XAUTHORITY"] = os.environ["XAUTHORITY"]
     args = ["/usr/bin/time","-v",str(exe),"--datadir",str(data),"--outputdir",str(out),
-            "--slice","0","--export-3mf","sliced.3mf",str(project)]
+            "--debug","3","--slice",plate,"--export-3mf","sliced.3mf",str(project)]
     run = subprocess.run(args,cwd=out,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=150)
     (out/"slice.log").write_text(run.stdout)
     if run.returncode:
         print(run.stdout[-9000:],flush=True)
+        for log in list(out.rglob("*.log")) + list(out.rglob("*.txt")):
+            if log.name != "slice.log" and log.is_file():
+                print(log.relative_to(out),log.read_text(errors="replace")[-4000:],flush=True)
+        print("Output file names:", [str(p.relative_to(out)) for p in out.rglob("*")][:70],flush=True)
         raise SystemExit(f"SLICE_FAILED {mode}: {run.returncode}")
     memory = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)",run.stdout)
     if not memory:
         raise SystemExit("Invalid memory measurement")
     with ZipFile(out/"sliced.3mf") as z:
         names = sorted(n for n in z.namelist() if n.endswith(".gcode"))
+        if mode=="sanity":
+            assert len(names)==1, names
+            print("Single-plate upstream reference sliced successfully",flush=True)
+            continue
         if len(names) != 2:
             raise SystemExit(f"FIXTURE_INVALID {mode}: {names}")
         plates = []
