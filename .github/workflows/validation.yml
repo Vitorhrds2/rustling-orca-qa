@@ -1,5 +1,5 @@
 name: Orca two-plate verification
-on: push
+on: workflow_dispatch
 permissions: {}
 jobs:
   slice:

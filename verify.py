@@ -15,6 +15,8 @@ for mode in ("off", "on"):
     data.mkdir(parents=True, exist_ok=True)
     (data/"OrcaSlicer.conf").write_text(json.dumps({"app": {"global_disable_interference_travel": "1" if mode=="on" else "0"}}))
     env = {"PATH":os.environ["PATH"],"HOME":str(out),"APPIMAGE_EXTRACT_AND_RUN":"1","DISPLAY":os.environ.get("DISPLAY","")}
+    if "XAUTHORITY" in os.environ:
+        env["XAUTHORITY"] = os.environ["XAUTHORITY"]
     args = ["/usr/bin/time","-v",str(exe),"--datadir",str(data),"--outputdir",str(out),
             "--slice","0","--export-3mf","sliced.3mf",str(project)]
     run = subprocess.run(args,cwd=out,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=150)
