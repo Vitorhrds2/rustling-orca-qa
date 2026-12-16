@@ -1,0 +1,31 @@
+name: Orca two-plate verification
+on: push
+permissions: {}
+jobs:
+  slice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch pinned public inputs
+        env:
+          BUILD_URL: ${{ secrets.ORCA_ARTIFACT_URL }}
+        run: |
+          curl -fsSL --retry 2 "$BUILD_URL" -o build.zip
+          echo '81b5e1868d453170c84aa536b65706cfae3877d06a94fd8603e0a01adb21fee1  build.zip' | sha256sum -c
+          unzip -q build.zip -d build
+          curl -fsSL https://raw.githubusercontent.com/sqa2022/orcaslicer-retraction-check/3758b6383f52814b3e20dd49f625370a30bb6235/fixtures/Bambu-A1-mini.3mf -o source.3mf
+          python3 fixture.py source.3mf multi.3mf
+      - name: Slice without network
+        run: |
+          free -m
+          command -v xvfb-run
+          app=$(find build -type f -iname '*.AppImage' -print -quit)
+          test -n "$app"
+          chmod +x "$app"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          sudo unshare --net -- sudo -u "$USER" -- env APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a python3 verify.py "$app" "$PWD"
