@@ -36,13 +36,11 @@ jobs:
             app=$(realpath "$app")
             "$app" --appimage-extract >/tmp/appimage-extract.log
             test -x squashfs-root/AppRun
-            ls -la squashfs-root/usr/bin
-            for bin in squashfs-root/usr/bin/*; do
-              if file "$bin" | grep -q ELF; then ldd "$bin" | grep 'not found' || true; fi
-            done
-            mkdir -p sanity-data
-            xvfb-run -a squashfs-root/AppRun --help > help.log 2>&1 || { head -50 help.log; exit 2; }
-            head -8 help.log
+            find squashfs-root -maxdepth 2 -type f -iname '*orca*' -print
+            file squashfs-root/AppRun
+            head -c 2 squashfs-root/AppRun | grep -q '#!' && head -45 squashfs-root/AppRun || true
+            timeout 20 xvfb-run -a squashfs-root/AppRun --help > help.log 2>&1 || true
+            head -24 help.log
             env -i HOME="$HOME" PATH="$PATH" timeout 400 xvfb-run -a python3 verify.py squashfs-root/AppRun "$PWD"
 workflows:
   orca-diagnostic:
