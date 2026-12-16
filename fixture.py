@@ -13,6 +13,8 @@ with ZipFile(sys.argv[1]) as z:
     files = {n: z.read(n) for n in z.namelist()}
 project = json.loads(files["Metadata/project_settings.config"])
 project.update({"enable_support": "1", "reduce_infill_retraction": "1", "support_type": "normal(auto)"})
+if project.get("use_relative_e_distances") == "1":
+    project["before_layer_change_gcode"] = "G92 E0\n" + project.get("before_layer_change_gcode", "")
 files["Metadata/project_settings.config"] = json.dumps(project).encode()
 main = ET.fromstring(files["3D/3dmodel.model"])
 build = main.find(f"{{{C}}}build")
