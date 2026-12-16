@@ -45,6 +45,11 @@ def finish(result, seconds):
             message = modal.get("message", "").lower()
             if title in {"Load 3MF", "Newer 3MF version"} or "unrecognized" in message:
                 button = "ok"
+            elif title == "Customized Preset" and all(
+                name in message for name in ("bambu lab a1 mini 0.4 nozzle", "generic pla @bbl a1m")
+            ):
+                # This runner only previews a known fixture. It has no printer attached.
+                button = "ok"
             elif "automatically fix this by clearing the rotation template" in message:
                 button = "no"
             else:
