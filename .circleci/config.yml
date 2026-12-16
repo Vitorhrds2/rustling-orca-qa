@@ -37,10 +37,8 @@ jobs:
             "$app" --appimage-extract >/tmp/appimage-extract.log
             test -x squashfs-root/AppRun
             mkdir -p tools/mcp preview-evidence gui-home
-            profiles=$(find squashfs-root -type f -name BBL.json -print -quit)
-            test -n "$profiles"
-            ln -s "$(realpath "$(dirname "$(dirname "$profiles")")")" resources
             curl -fsSL https://raw.githubusercontent.com/Karanchhunchha/OrcaSlicer/e97f2e85f10d611b68856ca41cc2a63f6048037a/tools/mcp/orca_mcp.py -o tools/mcp/orca_mcp.py
+            echo '1f45bd3b8ec817e863f1fc08d3aaf820274dadb0f430b9c2d5f7c3eb32fa3000  tools/mcp/orca_mcp.py' | sha256sum -c
             cp verify_preview.py tools/mcp/
             env -i PATH="$PATH" HOME="$PWD/gui-home" ORCA_MCP_SESSION="$PWD/gui-home/session.json" \
               LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \
@@ -48,12 +46,13 @@ jobs:
                 cleanup() {
                   python3 tools/mcp/orca_mcp.py stop >/tmp/orca-stop.log 2>&1 || true
                   if [ -f gui-home/data/mcp-launch.log ]; then
+                    tail -45 gui-home/data/mcp-launch.log
                     cp gui-home/data/mcp-launch.log preview-evidence/launch.log
                   fi
                 }
                 trap cleanup EXIT
                 python3 tools/mcp/orca_mcp.py launch --xvfb --bin "$PWD/squashfs-root/AppRun" \
-                  --datadir "$PWD/gui-home/data" --printer "Bambu Lab A1 mini@0.4" --timeout 55 \
+                  --datadir "$PWD/gui-home/data" --timeout 55 \
                   >/dev/null
                 python3 tools/mcp/verify_preview.py
               '
