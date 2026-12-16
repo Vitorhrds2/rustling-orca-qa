@@ -1,0 +1,41 @@
+version: 2.1
+parameters:
+  run_orca:
+    type: boolean
+    default: false
+jobs:
+  two-plate:
+    docker:
+      - image: cimg/base:current-24.04
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Download and verify pinned AppImage
+          command: |
+            set -euo pipefail
+            if [ -z "${ORCA_BUILD_URL:-}" ]; then echo 'Artifact URL absent'; exit 2; fi
+            curl -fsSL --retry 1 --max-time 120 "$ORCA_BUILD_URL" -o build.zip
+            echo '81b5e1868d453170c84aa536b65706cfae3877d06a94fd8603e0a01adb21fee1  build.zip' | sha256sum -c
+            unzip -q build.zip -d build
+            find build -maxdepth 3 -type f -printf '%P\n'
+            curl -fsSL https://raw.githubusercontent.com/sqa2022/orcaslicer-retraction-check/3758b6383f52814b3e20dd49f625370a30bb6235/fixtures/Bambu-A1-mini.3mf -o source.3mf
+            python3 fixture.py source.3mf multi.3mf
+      - run:
+          name: Check resource limit and slice both plates
+          command: |
+            set -euo pipefail
+            limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes)
+            printf 'Cgroup memory limit (bytes): %s\n' "$limit"
+            test "$limit" -le 8589934592
+            sudo apt-get -qq update
+            sudo apt-get -qq install -y --no-install-recommends xvfb xauth time libgl1 libgtk-3-0t64 libwebkit2gtk-4.1-0 libnss3 >/tmp/orca-apt.log 2>&1 || { tail -35 /tmp/orca-apt.log; exit 2; }
+            app=$(find build -type f -iname '*.AppImage' -print -quit)
+            test -n "$app"
+            chmod +x "$app"
+            env -i HOME="$HOME" PATH="$PATH" timeout 400 xvfb-run -a python3 verify.py "$app" "$PWD"
+workflows:
+  orca-diagnostic:
+    when: << pipeline.parameters.run_orca >>
+    jobs:
+      - two-plate
