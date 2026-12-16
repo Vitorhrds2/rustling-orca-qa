@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from time import sleep
+from time import monotonic, sleep
 
 from orca_mcp import session_client
 
@@ -28,8 +28,34 @@ def record(label, value):
         log.write(line + "\n")
 
 
+def finish(result, seconds):
+    deadline = monotonic() + seconds
+    while result.get("status") in {"running", "blocked_by_dialog"}:
+        if monotonic() > deadline:
+            record("Unfinished job", result)
+            raise SystemExit("INCONCLUSIVE: GUI job did not finish")
+        if result["status"] == "blocked_by_dialog":
+            dialogs = result.get("dialogs") or client.call("app_state").get("dialogs") or []
+            record("Dialog", dialogs)
+            if not dialogs:
+                sleep(1)
+                continue
+            modal = dialogs[-1]
+            title = modal.get("title", "")
+            message = modal.get("message", "").lower()
+            if title in {"Load 3MF", "Newer 3MF version"} or "unrecognized" in message:
+                button = "ok"
+            elif "automatically fix this by clearing the rotation template" in message:
+                button = "no"
+            else:
+                raise SystemExit("INCONCLUSIVE: unexpected GUI dialog")
+            client.call("dialog_answer", dialog={"title": title}, button=button)
+        result = client.call("app_wait", **{"for": "job", "job": result["job"], "timeout_s": 5})
+    return result
+
+
 def verify_toggle(value):
-    sliced = client.await_job(client.call("plate_slice", plates="all", preview=True), timeout=100)
+    sliced = finish(client.call("plate_slice", plates="all", preview=True), 75)
     record("Slice", sliced)
     before = plates()
     record("Before", before)
@@ -51,7 +77,7 @@ def verify_toggle(value):
 
 
 set_preference(False)
-opened = client.await_job(client.call("project_open", path=str(root / "multi.3mf"), discard_changes=True), timeout=45)
+opened = finish(client.call("project_open", path=str(root / "multi.3mf"), discard_changes=True), 45)
 record("Opened", opened)
 verify_toggle(True)
 verify_toggle(False)

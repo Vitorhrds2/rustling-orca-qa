@@ -28,7 +28,7 @@ jobs:
             limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes)
             printf 'Cgroup memory limit (bytes): %s\n' "$limit"
             test "$limit" -le 8589934592
-            sudo apt-get -qq update
+            sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=15 -qq update
             sudo apt-get -qq install -y --no-install-recommends xvfb xauth openbox dbus time libgl1-mesa-dri libgl1 libopengl0 libglu1-mesa libegl1 libgtk-3-0t64 libwebkit2gtk-4.1-0 libnss3 >/tmp/orca-apt.log 2>&1 || { tail -35 /tmp/orca-apt.log; exit 2; }
             app=$(find build -type f -iname '*.AppImage' -print -quit)
             test -n "$app"
@@ -48,6 +48,7 @@ jobs:
                   if [ -f gui-home/data/mcp-launch.log ]; then
                     tail -45 gui-home/data/mcp-launch.log
                     cp gui-home/data/mcp-launch.log preview-evidence/launch.log
+                    find gui-home/data/log -type f -exec tail -30 {} + 2>/dev/null || true
                   fi
                 }
                 trap cleanup EXIT
