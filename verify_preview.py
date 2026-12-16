@@ -7,7 +7,7 @@ from orca_mcp import session_client
 
 PREFERENCE = "global_disable_interference_travel"
 root = Path.cwd()
-client = session_client()
+client, _ = session_client()
 
 
 def plates():
